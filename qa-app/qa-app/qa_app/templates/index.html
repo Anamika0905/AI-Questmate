@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🤖 AI Q&A + Quiz Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <style>
+      /* Layout Styles */
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr 420px;
+        gap: 50px;
+        align-items: start;
+        width: 100%;
+      }
+
+      @media (max-width: 1200px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .sidebar {
+          order: 3;
+        }
+      }
+
+      /* Sidebar Styles */
+      .sidebar {
+        position: sticky;
+        top: 18px;
+        align-self: start;
+        padding-left: 40px;
+        border-left: 3px solid #cbd5e1;
+      }
+
+      /* Library Styles */
+      .library {
+        display: grid;
+        gap: 16px;
+      }
+
+      .lib-part {
+        background: #fff;
+        border-radius: 12px;
+        padding: 16px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      }
+
+      .lib-part h4 {
+        margin: 0 0 12px 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: #374151;
+      }
+
+      .lib-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 240px;
+        overflow: auto;
+        padding-right: 6px;
+      }
+
+      .lib-item {
+        background: #f8fafc;
+        border-radius: 8px;
+        padding: 8px;
+        cursor: grab;
+        border: 1px solid #eef2ff;
+        font-size: 13px;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .lib-item small {
+        color: #6b7280;
+      }
+
+      .drop-hint {
+        border: 2px dashed rgba(11, 92, 255, 0.12);
+        padding: 8px;
+        border-radius: 8px;
+        text-align: center;
+        color: #6b7280;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap" style="max-width: 100%; padding: 40px 60px;">
+      <!-- Header Section -->
+      <header style="max-width: 1600px; margin: 0 auto 40px auto;">
+        <div class="logo">AI</div>
+        <div>
+          <h1>🤖 AI Q&amp;A + Quiz Generator</h1>
+          <p class="lead">
+            Upload material (Text, Document or YouTube). Ask questions or
+            auto-generate quizzes from the material.
+          </p>
+        </div>
+      </header>
+
+      <div class="layout" style="max-width: 1600px; margin: 0 auto;">
+        <!-- Main Content Column -->
+        <div>
+          <!-- Upload Section -->
+          <section class="card" aria-labelledby="upload-heading">
+            <div class="section-title">
+              <h3 id="upload-heading" style="color: #0b5cff; font-weight: 700;">Upload / Submit Material</h3>
+              <div style="color: var(--muted); font-size: 13px">
+                Choose a method below and provide content.
+              </div>
+            </div>
+
+            <div
+              style="
+                margin-top: 12px;
+                display: flex;
+                gap: 12px;
+                align-items: center;
+                flex-wrap: wrap;
+              "
+            >
+              <label>
+                <input type="radio" name="mode" value="text" checked /> Text
+              </label>
+              <label>
+                <input type="radio" name="mode" value="document" /> Document
+                (PDF)
+              </label>
+              <label>
+                <input type="radio" name="mode" value="youtube" /> YouTube URL
+              </label>
+            </div>
+
+            <form id="upload-form" style="margin-top: 14px" autocomplete="off">
+              <div id="upload-area">
+                <!-- Text Mode -->
+                <div class="mode-block" data-mode="text">
+                  <label class="small">Paste or type text</label>
+                  <textarea
+                    name="text"
+                    id="input-text"
+                    placeholder="Paste or type text here..."
+                  ></textarea>
+                </div>
+
+                <!-- Document Mode -->
+                <div
+                  class="mode-block"
+                  data-mode="document"
+                  style="display: none"
+                >
+                  <label class="small">Upload PDF</label>
+                  <input
+                    type="file"
+                    name="file"
+                    id="input-file"
+                    accept="application/pdf"
+                  />
+                  <div style="margin-top: 8px; color: #6b7280; font-size: 13px">
+                    PDF must contain selectable text (not a scanned image) for
+                    extraction.
+                  </div>
+                </div>
+
+                <!-- YouTube Mode -->
+                <div
+                  class="mode-block"
+                  data-mode="youtube"
+                  style="display: none"
+                >
+                  <label class="small">YouTube URL (or video id)</label>
+                  <input
+                    type="text"
+                    name="url"
+                    id="input-url"
+                    placeholder="https://www.youtube.com/watch?v=LnX3B9oaKzw"
+                  />
+                  <div style="margin-top: 8px; color: #6b7280; font-size: 13px">
+                    If captions exist, they will be extracted. You can save the
+                    transcript to the Library.
+                  </div>
+                </div>
+
+                <!-- Drop Hint -->
+                <div
+                  id="drop-hint"
+                  class="drop-hint"
+                  style="display: none; margin-top: 12px"
+                >
+                  Drop library item here to load it
+                </div>
+              </div>
+
+              <div
+                style="
+                  display: flex;
+                  gap: 10px;
+                  margin-top: 12px;
+                  align-items: center;
+                "
+              >
+                <button id="uploadBtn" class="btn" type="submit">
+                  Upload &amp; Save
+                </button>
+                <label
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    font-size: 14px;
+                    color: var(--muted);
+                  "
+                >
+                  <input type="checkbox" id="saveToLibrary" /> Save to Library
+                </label>
+                <div
+                  id="upload-message"
+                  class="message"
+                  style="margin-left: auto"
+                >
+                  No content uploaded yet.
+                </div>
+              </div>
+            </form>
+          </section>
+
+          <!-- Ask Question Section -->
+          <section
+            class="card"
+            aria-labelledby="ask-heading"
+            style="margin-top: 14px"
+          >
+            <div class="section-title">
+              <h3 id="ask-heading" style="color: #0b5cff; font-weight: 700;">Ask a Question</h3>
+              <div style="color: var(--muted); font-size: 13px">
+                Answers will be generated from the uploaded material only.
+              </div>
+            </div>
+
+            <form id="question-form" style="margin-top: 10px">
+              <div class="ask-row">
+                <input
+                  type="text"
+                  name="question"
+                  id="question"
+                  placeholder="Ask something about the uploaded content..."
+                  required
+                />
+                <button class="btn" id="askBtn" type="submit">Ask</button>
+              </div>
+            </form>
+
+            <div id="answer" class="answer" style="margin-top: 12px">
+              Ask a question to see the answer here.
+            </div>
+          </section>
+
+          <!-- Generate Quiz Section -->
+          <section
+            class="card"
+            aria-labelledby="quiz-heading"
+            style="margin-top: 14px"
+          >
+            <div class="section-title">
+              <h3 id="quiz-heading" style="color: #0b5cff; font-weight: 700;">Generate Questions (Quiz)</h3>
+              <div style="color: var(--muted); font-size: 13px">
+                Create multiple-choice questions from the uploaded material.
+              </div>
+            </div>
+
+            <form
+              id="quiz-form"
+              style="
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                margin-top: 10px;
+              "
+            >
+              <label class="small" for="count" style="margin: 0">
+                How many?
+              </label>
+              <input
+                id="count"
+                name="count"
+                type="number"
+                value="5"
+                min="1"
+                max="20"
+                style="width: 86px"
+              />
+              <button class="btn" id="quizBtn" type="submit">
+                Generate Questions
+              </button>
+            </form>
+
+            <div id="quiz-output" class="quiz-output" style="margin-top: 12px">
+              No quiz generated yet.
+            </div>
+          </section>
+        </div>
+
+        <!-- Sidebar - Library Section -->
+        <aside class="sidebar">
+          <div style="text-align: center; margin-bottom: 20px;">
+            <h2 style="font-size: 22px; font-weight: 700; color: #1f2937; margin: 0; letter-spacing: 0.5px;">
+              📓 LIBRARY
+            </h2>
+          </div>
+          <div class="library">
+            <div class="lib-part" aria-labelledby="lib-text">
+              <h4 id="lib-text">Text</h4>
+              <div id="lib-text-list" class="lib-list"></div>
+            </div>
+
+            <div class="lib-part" aria-labelledby="lib-doc">
+              <h4 id="lib-doc">Document</h4>
+              <div id="lib-doc-list" class="lib-list"></div>
+            </div>
+
+            <div class="lib-part" aria-labelledby="lib-yt">
+              <h4 id="lib-yt">YouTube</h4>
+              <div id="lib-yt-list" class="lib-list"></div>
+            </div>
+
+            <div style="text-align: center; margin-top: 8px">
+              <button class="btn ghost" id="clearLib">Clear Library</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Footer -->
+      <footer
+        style="
+          margin-top: 40px;
+          color: var(--muted);
+          font-size: 13px;
+          text-align: center;
+          max-width: 1400px;
+          margin-left: auto;
+          margin-right: auto;
+        "
+      >
+        Local demo • Library is client-side (browser localStorage). For
+        server-side persistence, backend endpoints are needed.
+      </footer>
+    </div>
+
+    <script>
+      // ============================================
+      // UTILITY FUNCTIONS
+      // ============================================
+      const qs = (selector) => document.querySelector(selector);
+      const qsa = (selector) => document.querySelectorAll(selector);
+
+      // ============================================
+      // DOM ELEMENTS
+      // ============================================
+      const modeRadios = document.getElementsByName('mode');
+      const modeBlocks = document.querySelectorAll('.mode-block');
+      const uploadForm = qs('#upload-form');
+      const uploadMessage = qs('#upload-message');
+      const uploadBtn = qs('#uploadBtn');
+      const saveToLibraryChk = qs('#saveToLibrary');
+      const dropHint = qs('#drop-hint');
+
+      const libTextList = qs('#lib-text-list');
+      const libDocList = qs('#lib-doc-list');
+      const libYtList = qs('#lib-yt-list');
+      const clearLibBtn = qs('#clearLib');
+
+      const questionForm = qs('#question-form');
+      const answerDiv = qs('#answer');
+      const askBtn = qs('#askBtn');
+
+      const quizForm = qs('#quiz-form');
+      const quizOutput = qs('#quiz-output');
+
+      // ============================================
+      // LIBRARY MANAGEMENT
+      // ============================================
+      const LIB_KEY = 'ai_library_v1';
+
+      function loadLibrary() {
+        try {
+          const raw = localStorage.getItem(LIB_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (error) {
+          console.error('Failed to parse library:', error);
+          return [];
+        }
+      }
+
+      function saveLibrary(library) {
+        localStorage.setItem(LIB_KEY, JSON.stringify(library));
+        renderLibrary();
+      }
+
+      function addToLibrary(item) {
+        const library = loadLibrary();
+        item.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        library.unshift(item);
+        saveLibrary(library);
+      }
+
+      function removeFromLibrary(id) {
+        const library = loadLibrary().filter((item) => item.id !== id);
+        saveLibrary(library);
+      }
+
+      function renderLibrary() {
+        const library = loadLibrary();
+        
+        // Clear existing lists
+        libTextList.innerHTML = '';
+        libDocList.innerHTML = '';
+        libYtList.innerHTML = '';
+
+        library.forEach((item) => {
+          const element = document.createElement('div');
+          element.className = 'lib-item';
+          element.setAttribute('draggable', 'true');
+          element.dataset.id = item.id;
+          element.dataset.type = item.type;
+          element.dataset.title = item.title || '';
+
+          // Create display label
+          const displayTitle = item.title
+            ? item.title
+            : item.type === 'text'
+            ? item.content || 'Text snippet'
+            : item.type === 'youtube'
+            ? item.url
+            : item.name || 'Document';
+
+          element.innerHTML = `
+            <div style="flex: 1">${displayTitle}</div>
+            <div style="display: flex; gap: 6px; align-items: center">
+              <small style="color: #6b7280">${item.type}</small>
+              <button 
+                class="btn ghost" 
+                data-remove="${item.id}" 
+                title="Remove" 
+                style="padding: 6px 8px; font-size: 12px"
+              >
+                Remove
+              </button>
+            </div>
+          `;
+
+          // Drag behavior
+          element.addEventListener('dragstart', (event) => {
+            event.dataTransfer.setData('text/plain', JSON.stringify(item));
+            dropHint.style.display = 'block';
+          });
+
+          element.addEventListener('dragend', () => {
+            dropHint.style.display = 'none';
+          });
+
+          // Remove button handler
+          const removeBtn = element.querySelector('[data-remove]');
+          if (removeBtn) {
+            removeBtn.addEventListener('click', (event) => {
+              event.stopPropagation();
+              const itemId = event.currentTarget.getAttribute('data-remove');
+              if (confirm('Remove this item from Library?')) {
+                removeFromLibrary(itemId);
+              }
+            });
+          }
+
+          // Append to appropriate list
+          if (item.type === 'text') {
+            libTextList.appendChild(element);
+          } else if (item.type === 'document') {
+            libDocList.appendChild(element);
+          } else if (item.type === 'youtube') {
+            libYtList.appendChild(element);
+          }
+        });
+
+        // Show placeholders for empty lists
+        if (!libTextList.hasChildNodes()) {
+          libTextList.innerHTML = '<div style="color: #9aa4b2; font-size: 13px">No saved text</div>';
+        }
+        if (!libDocList.hasChildNodes()) {
+          libDocList.innerHTML = '<div style="color: #9aa4b2; font-size: 13px">No saved documents</div>';
+        }
+        if (!libYtList.hasChildNodes()) {
+          libYtList.innerHTML = '<div style="color: #9aa4b2; font-size: 13px">No saved YouTube links</div>';
+        }
+      }
+
+      // ============================================
+      // MODE SWITCHING
+      // ============================================
+      function switchMode(mode) {
+        modeBlocks.forEach((block) => {
+          block.style.display = block.dataset.mode === mode ? '' : 'none';
+        });
+      }
+
+      // Initialize with text mode
+      switchMode('text');
+
+      modeRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+          if (radio.checked) {
+            switchMode(radio.value);
+          }
+        });
+      });
+
+      // ============================================
+      // DRAG AND DROP HANDLING
+      // ============================================
+      const uploadArea = qs('#upload-area');
+
+      uploadArea.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        dropHint.style.display = 'block';
+      });
+
+      uploadArea.addEventListener('dragleave', () => {
+        dropHint.style.display = 'none';
+      });
+
+      uploadArea.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        dropHint.style.display = 'none';
+
+        const data = event.dataTransfer.getData('text/plain');
+        if (!data) return;
+
+        try {
+          const item = JSON.parse(data);
+
+          if (item.type === 'text') {
+            document.querySelector('input[name="mode"][value="text"]').checked = true;
+            switchMode('text');
+            qs('#input-text').value = item.content || '';
+          } else if (item.type === 'document') {
+            document.querySelector('input[name="mode"][value="document"]').checked = true;
+            switchMode('document');
+            alert(
+              'To use a saved document: re-upload the file (browsers do not allow programmatic file population). The library retains metadata only for documents.'
+            );
+          } else if (item.type === 'youtube') {
+            document.querySelector('input[name="mode"][value="youtube"]').checked = true;
+            switchMode('youtube');
+            qs('#input-url').value = item.url || '';
+          }
+        } catch (error) {
+          console.warn('Drop parse failed:', error);
+        }
+      });
+
+      // ============================================
+      // UPLOAD FORM HANDLING
+      // ============================================
+      uploadForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        uploadBtn.disabled = true;
+        uploadMessage.textContent = '⏳ Uploading...';
+
+        const selectedMode = [...modeRadios].find((radio) => radio.checked).value;
+        const formData = new FormData();
+
+        if (selectedMode === 'text') {
+          const text = qs('#input-text').value.trim();
+          formData.append('text', text);
+        } else if (selectedMode === 'document') {
+          const file = qs('#input-file').files[0];
+          if (!file) {
+            uploadMessage.textContent = '⚠️ Please pick a PDF file first.';
+            uploadBtn.disabled = false;
+            return;
+          }
+          formData.append('file', file);
+        } else if (selectedMode === 'youtube') {
+          const url = qs('#input-url').value.trim();
+          if (!url) {
+            uploadMessage.textContent = '⚠️ Please enter a YouTube URL.';
+            uploadBtn.disabled = false;
+            return;
+          }
+          formData.append('url', url);
+        }
+
+        try {
+          const response = await fetch('/upload', {
+            method: 'POST',
+            body: formData,
+          });
+          const data = await response.json();
+          uploadMessage.textContent = data.message || 'Done';
+
+          // Save to library if checkbox is checked
+          if (saveToLibraryChk.checked) {
+            if (selectedMode === 'text') {
+              const content = qs('#input-text').value.slice(0, 1500);
+              const title = content.slice(0, 80) + (content.length > 80 ? '...' : '');
+              addToLibrary({ type: 'text', title, content });
+            } else if (selectedMode === 'document') {
+              const file = qs('#input-file').files[0];
+              const title = file ? file.name : 'PDF';
+              const name = file ? file.name : '';
+              addToLibrary({ type: 'document', title, name });
+            } else if (selectedMode === 'youtube') {
+              const url = qs('#input-url').value.trim();
+              addToLibrary({ type: 'youtube', title: url, url });
+            }
+          }
+        } catch (error) {
+          uploadMessage.textContent = '⚠️ Upload failed: ' + (error.message || error);
+        } finally {
+          uploadBtn.disabled = false;
+          saveToLibraryChk.checked = false;
+          renderLibrary();
+        }
+      });
+
+      // ============================================
+      // QUESTION FORM HANDLING
+      // ============================================
+      questionForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const question = questionForm.question.value.trim();
+        if (!question) return;
+
+        answerDiv.textContent = '⏳ Thinking...';
+        askBtn.disabled = true;
+
+        const formData = new FormData();
+        formData.append('question', question);
+
+        try {
+          const response = await fetch('/ask', {
+            method: 'POST',
+            body: formData,
+          });
+          const data = await response.json();
+          answerDiv.textContent = data.answer || data.error || 'No answer';
+        } catch (error) {
+          answerDiv.textContent = '⚠️ Error: ' + (error.message || error);
+        } finally {
+          askBtn.disabled = false;
+        }
+      });
+
+      // ============================================
+      // QUIZ GENERATION HANDLING
+      // ============================================
+      quizForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        quizOutput.innerHTML = '⏳ Generating quiz...';
+
+        const count = quizForm.count.value || 5;
+        const formData = new FormData();
+        formData.append('count', count);
+
+        const quizBtn = qs('#quizBtn');
+        quizBtn.disabled = true;
+
+        try {
+          const response = await fetch('/generate_quiz', {
+            method: 'POST',
+            body: formData,
+          });
+          const data = await response.json();
+
+          if (data.quiz) {
+            quizOutput.innerHTML = '';
+            data.quiz.forEach((question, index) => {
+              const questionCard = document.createElement('div');
+              questionCard.className = 'q-card';
+
+              const options = question.options || [];
+              const questionHTML = `<strong>Q${index + 1}: ${escapeHtml(question.q || '')}</strong>`;
+              questionCard.innerHTML = questionHTML;
+
+              const optionsList = document.createElement('ol');
+              optionsList.className = 'options';
+              optionsList.type = 'A';
+
+              options.forEach((option) => {
+                const listItem = document.createElement('li');
+                listItem.textContent = option;
+                optionsList.appendChild(listItem);
+              });
+
+              questionCard.appendChild(optionsList);
+
+              const correctAnswer = document.createElement('div');
+              correctAnswer.className = 'correct';
+              correctAnswer.textContent = `Answer: ${question.answer || ''} — ${question.explanation || ''}`;
+              questionCard.appendChild(correctAnswer);
+
+              quizOutput.appendChild(questionCard);
+            });
+          } else if (data.raw) {
+            quizOutput.textContent = '⚠️ Could not parse JSON. Raw output:\n' + data.raw;
+          } else {
+            quizOutput.textContent = data.message || 'No output';
+          }
+        } catch (error) {
+          quizOutput.textContent = '⚠️ Error: ' + (error.message || error);
+        } finally {
+          quizBtn.disabled = false;
+        }
+      });
+
+      // ============================================
+      // HELPER FUNCTIONS
+      // ============================================
+      function escapeHtml(text) {
+        if (!text) return '';
+        return text
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;');
+      }
+
+      // ============================================
+      // CLEAR LIBRARY BUTTON
+      // ============================================
+      clearLibBtn.addEventListener('click', () => {
+        if (!confirm('Clear entire library?')) return;
+        localStorage.removeItem(LIB_KEY);
+        renderLibrary();
+      });
+
+      // ============================================
+      // INITIALIZATION
+      // ============================================
+      renderLibrary();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+flask
+python-dotenv
+google-generativeai
+PyMuPDF
+youtube-transcript-api
+flask
+python-dotenv
+google-generativeai
+PyMuPDF
+youtube-transcript-api

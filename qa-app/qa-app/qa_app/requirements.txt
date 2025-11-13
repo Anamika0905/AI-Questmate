@@ -1,0 +1,5 @@
+flask
+openai
+youtube-transcript-api
+PyMuPDF
+python-dotenv
